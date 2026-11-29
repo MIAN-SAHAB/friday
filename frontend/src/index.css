@@ -44,3 +44,10 @@ body,
 /* Desktop app (frameless window): these areas move the window; controls inside stay clickable. */
 .drag { -webkit-app-region: drag; user-select: none; }
 .drag button, .drag input, .drag a, .drag label, .drag [role="button"], .no-drag { -webkit-app-region: no-drag; }
+
+/* Tailwind 4 no longer gives buttons a pointer cursor; bring it back for everything clickable. */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], label[for], select,
+  summary, input[type="checkbox"], input[type="radio"] { cursor: pointer; }
+  button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+}
