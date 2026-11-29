@@ -1,0 +1,105 @@
+{
+  "brand": {
+    "name": "Northwind Studio",
+    "tagline": "Ideas that move people",
+    "description": "A creative studio building brands, websites and campaigns that people remember.",
+    "email": "hello@example.com",
+    "phone": "+1 555 0100",
+    "address": "221 Market Street, Springfield",
+    "socials": [
+      { "label": "Instagram", "url": "https://instagram.com" },
+      { "label": "LinkedIn", "url": "https://linkedin.com" },
+      { "label": "Behance", "url": "https://behance.net" }
+    ]
+  },
+  "colors": {
+    "background": "#0a0a0f",
+    "surface": "#14141c",
+    "text": "#f4f4f6",
+    "muted": "#9b9bab",
+    "accent": "#7c5cff",
+    "accent2": "#2ee6c5"
+  },
+  "nav": [
+    { "label": "Home", "href": "/" },
+    { "label": "Services", "href": "/services" },
+    { "label": "About", "href": "/about" },
+    { "label": "Contact", "href": "/contact" }
+  ],
+  "hero": {
+    "eyebrow": "Creative studio",
+    "title": "We build brands that people can't scroll past",
+    "highlight": "can't scroll past",
+    "subtitle": "Strategy, design and technology working together to grow your business.",
+    "cta": { "label": "Start a project", "href": "/contact" },
+    "secondaryCta": { "label": "Our services", "href": "/services" }
+  },
+  "marquee": ["Strategy", "Branding", "Web design", "Development", "Campaigns", "Content", "Growth"],
+  "services": [
+    {
+      "title": "Brand strategy",
+      "summary": "Find the story only you can tell.",
+      "details": "Research, positioning and messaging that give every touchpoint a clear voice.",
+      "points": ["Market research", "Positioning", "Messaging"],
+      "icon": "compass"
+    },
+    {
+      "title": "Websites",
+      "summary": "Fast, animated, built to convert.",
+      "details": "Design and development of sites that feel alive and turn visitors into customers.",
+      "points": ["UX & UI design", "Next.js development", "Animation"],
+      "icon": "code"
+    },
+    {
+      "title": "Campaigns",
+      "summary": "Reach the right people, at the right moment.",
+      "details": "Creative campaigns across social, search and email, measured and improved every week.",
+      "points": ["Social media", "Paid ads", "Analytics"],
+      "icon": "megaphone"
+    }
+  ],
+  "process": [
+    { "step": "01", "title": "Discover", "text": "We learn your business, your customers and what success looks like." },
+    { "step": "02", "title": "Design", "text": "Ideas become concepts, concepts become a clear plan you can see." },
+    { "step": "03", "title": "Build", "text": "We craft every detail and test it on real people and real devices." },
+    { "step": "04", "title": "Grow", "text": "Launch is the start: we measure, learn and keep improving." }
+  ],
+  "stats": [
+    { "value": 120, "suffix": "+", "label": "Projects delivered" },
+    { "value": 98, "suffix": "%", "label": "Client satisfaction" },
+    { "value": 12, "suffix": "", "label": "Industry awards" },
+    { "value": 3, "suffix": "x", "label": "Average growth" }
+  ],
+  "testimonials": [
+    { "quote": "They understood our brand better than we did, and the new site doubled our leads.", "name": "Sara Malik", "role": "Founder, Bloom Co." },
+    { "quote": "Fast, creative and always honest. The campaign beat every target we set.", "name": "James Carter", "role": "Marketing Lead, Orbit" },
+    { "quote": "Working with them felt like having a world-class team in-house.", "name": "Ayesha Khan", "role": "CEO, Nova Retail" }
+  ],
+  "cta": {
+    "title": "Let's make something people remember",
+    "text": "Tell us about your idea. We reply within one business day.",
+    "button": { "label": "Get in touch", "href": "/contact" }
+  },
+  "about": {
+    "title": "A small team with big ambitions",
+    "intro": "We are designers, developers and marketers who believe great work comes from curiosity and care.",
+    "story": "We started as two friends working from a kitchen table. Today we help brands across the world tell their stories, but the way we work hasn't changed: listen first, think hard, build with care.",
+    "values": [
+      { "title": "Curiosity", "text": "We ask the questions others skip." },
+      { "title": "Craft", "text": "Details are where good becomes great." },
+      { "title": "Honesty", "text": "Clear advice, even when it's not what you expect." },
+      { "title": "Results", "text": "Beautiful work that also moves the numbers." }
+    ],
+    "team": [
+      { "name": "Alex Morgan", "role": "Creative Director" },
+      { "name": "Priya Shah", "role": "Head of Strategy" },
+      { "name": "Omar Haddad", "role": "Lead Developer" },
+      { "name": "Lena Fischer", "role": "Social Media Lead" }
+    ]
+  },
+  "contact": {
+    "title": "Let's talk",
+    "intro": "Tell us a little about your project and we'll get back to you within one business day.",
+    "formNote": "Sending opens your email app with the message ready to go."
+  }
+}

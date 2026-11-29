@@ -1,0 +1,94 @@
+{
+  "name": "friday-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Friday desktop app: native window, file pickers and tray for the local assistant",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "45.3.2",
+    "electron-builder": "26.18.0"
+  },
+  "author": "Friday",
+  "build": {
+    "appId": "com.friday.desktop",
+    "productName": "Friday",
+    "copyright": "Friday \u00b7 open-source AI assistant",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "assets/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend",
+        "to": "friday/backend",
+        "filter": [
+          "friday/**",
+          "pyproject.toml",
+          "uv.lock",
+          "README*",
+          "!**/__pycache__/**",
+          "!**/*.pyc"
+        ]
+      },
+      {
+        "from": "../frontend/dist",
+        "to": "friday/frontend/dist"
+      },
+      {
+        "from": "../templates",
+        "to": "friday/templates",
+        "filter": [
+          "**/*",
+          "!**/node_modules/**",
+          "!**/.next/**"
+        ]
+      },
+      {
+        "from": "../config.installer.yaml",
+        "to": "friday/config.yaml"
+      },
+      {
+        "from": "build/uv.exe",
+        "to": "friday/bin/uv.exe"
+      },
+      {
+        "from": "../README.md",
+        "to": "friday/README.md"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Friday",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "artifactName": "Friday-Setup-${version}.exe",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

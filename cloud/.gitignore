@@ -1,0 +1,6 @@
+.venv/
+*.db
+web/node_modules/
+web/dist/
+.env
+.vercel

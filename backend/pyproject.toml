@@ -1,0 +1,101 @@
+[project]
+name = "friday"
+version = "0.1.0"
+description = "Friday: a 100% open-source, local, voice-driven personal assistant"
+requires-python = ">=3.11,<3.13"
+license = { text = "MIT" }
+
+# Everything Friday needs to run. (These used to be optional "extras", but a plain `uv run` /
+# `uv sync` -- e.g. after uv upgrades its managed Python and rebuilds .venv -- installs only this
+# list, which left the backend unable to start. Only truly optional features stay extras.)
+dependencies = [
+    # core: server, config, resource monitor
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.4",
+    "pyyaml>=6.0",
+    "httpx>=0.27",
+    "psutil>=5.9",
+    "nvidia-ml-py>=12.535",
+    # brain: LLM client, memory, reflection scheduler
+    "ollama>=0.4",
+    "chromadb>=0.5",
+    "sqlmodel>=0.0.21",
+    "apscheduler>=3.10,<4",
+    # voice (all CPU, ONNX; no PyTorch)
+    "numpy>=1.26",
+    "sounddevice>=0.4.7",   # MIT (PortAudio: MIT)
+    "soundfile>=0.12",      # BSD
+    "faster-whisper>=1.1",  # MIT (CTranslate2: MIT); ships the Silero VAD ONNX model
+    "onnxruntime>=1.18",    # MIT
+    "kokoro-onnx>=0.4",     # MIT; Kokoro-82M weights Apache 2.0; espeak-ng phonemes (GPL-3.0)
+    "keyboard>=0.13",       # MIT: global push-to-talk hotkey
+    # tools: web, calendar, files, reminders
+    "google-api-python-client>=2.130",
+    "google-auth-oauthlib>=1.2",
+    "google-auth-httplib2>=0.2",
+    "ddgs>=9.0",
+    "trafilatura>=1.12",
+    "pyperclip>=1.9",
+    "dateparser>=1.2",     # BSD: "Friday 3pm", "in 20 minutes" -> datetime
+    "tzlocal>=5.2",        # MIT: Windows time zone -> IANA name for Google Calendar
+    "send2trash>=1.8",     # BSD: file deletes go to the Recycle Bin, never permanent
+]
+
+[project.optional-dependencies]
+# Kept (empty) so older setup commands with -Extras brain,tools,voice still work.
+brain = []
+voice = []
+tools = []
+# Optional: voice cloning with Pocket TTS (code MIT, weights CC-BY-4.0). Pulls CPU-only PyTorch.
+clone = [
+    "pocket-tts>=4.0",
+    "torch>=2.5",
+]
+# Optional: openWakeWord, for a self-trained "Friday" model (see docs/WAKE_WORD.md)
+wakeword = [
+    "openwakeword>=0.6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.5",
+]
+
+[project.scripts]
+friday = "friday.main:run"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["friday"]
+
+# Force the CPU build of PyTorch so speech models can never claim VRAM.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]  # long literal LLM responses in fixtures
+"friday/organizer/notifier.py" = ["E501"]  # PowerShell type names must stay on one line

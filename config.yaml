@@ -1,0 +1,156 @@
+# Friday configuration. Every key can be overridden via .env
+# (FRIDAY_<SECTION>__<KEY>, e.g. FRIDAY_LLM__NUM_CTX=8192).
+
+assistant:
+  name: Friday
+  user_name: ""            # how Friday addresses you; learned automatically if blank
+  timezone: local          # IANA name (e.g. "Asia/Karachi") or "local"
+
+server:
+  host: 127.0.0.1
+  port: 8765
+  log_level: info
+  cors_origins: ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+paths:
+  data_dir: data
+  models_dir: models
+  secrets_dir: secrets
+
+# ---------------------------------------------------------------- GPU (LLM only)
+llm:
+  base_url: http://127.0.0.1:11434
+  # Apache 2.0, Q4_K_M. Original *hybrid* Qwen3: thinking can be switched per request, so one
+  # resident model serves both fast voice replies and deep analysis.
+  # (Plain `qwen3:4b` is the always-thinking 2507 build and ignores think:false.)
+  model: qwen3:4b-q4_K_M
+  fallback_model: phi4-mini      # MIT
+  num_ctx: 6144                  # 6K fits the measured ~4.1 GB free VRAM; 8192 if desktop VRAM is low
+  temperature: 0.6
+  think_mode: auto               # auto | always | never  (auto = router decides per request)
+  keep_alive: 30m
+  request_timeout_s: 120
+
+agent:
+  max_tool_rounds: 4             # tool-call iterations before forcing a final answer
+  dev_max_tool_rounds: 40        # coding mode (building/changing a project) needs many more
+  history_turns: 16              # recent turns considered (then trimmed to fit num_ctx)
+  session_idle_minutes: 30       # a new conversation session starts after this much silence
+  confirm_timeout_s: 60          # unanswered confirmation = declined
+
+vram_guard:
+  enabled: true
+  total_budget_mb: 6144
+  min_free_mb_before_call: 600   # below this, shrink num_ctx / offload layers instead of OOM
+  reduced_num_ctx: 4096
+
+# ---------------------------------------------------------------- Memory (CPU)
+memory:
+  embed_model: nomic-embed-text  # Apache 2.0, forced to CPU (num_gpu: 0)
+  embed_on_cpu: true
+  sqlite_file: friday.db
+  chroma_dir: chroma
+  top_k: 6
+  extract_after_turns: 4         # run fact extraction every N user turns
+
+reflection:
+  enabled: true
+  interval_minutes: 120
+  daily_briefing_time: "08:00"
+
+# ---------------------------------------------------------------- Audio (CPU)
+audio:
+  enabled: true                  # microphone + speakers; false = text-only Friday
+  input_device: null             # null = system default; a name fragment ("USB") or index
+  output_device: null
+  sample_rate: 16000
+  push_to_talk_hotkey: "ctrl+alt+space"
+  follow_up_seconds: 6           # after a spoken reply, answer without saying "Friday" again
+  command_timeout_seconds: 8     # after "Friday" alone, how long to wait for the request
+  chimes: true
+
+wakeword:
+  engine: auto                   # auto | openwakeword | whisper_keyword | none
+  # auto = openWakeWord if the trained model below exists, otherwise whisper_keyword:
+  # each speech segment is transcribed on the CPU and checked for "Friday".
+  model_path: models/wakeword/friday.onnx
+  threshold: 0.5
+  threshold_while_speaking: 0.75 # harder to trigger from Friday's own voice (no AEC)
+
+vad:
+  engine: silero                 # Silero VAD v6, ONNX (bundled with faster-whisper)
+  threshold: 0.5
+  min_silence_ms: 700            # pause that ends an utterance
+  min_speech_ms: 250
+  max_utterance_s: 30
+
+stt:
+  engine: faster_whisper
+  model: base.en                 # base.en ~0.5 s/command on a 3700X; small.en ~1.8 s, more accurate
+  device: cpu
+  compute_type: int8
+  cpu_threads: 6
+  beam_size: 1
+  download_dir: models/stt
+
+tts:
+  enabled: true
+  speak_typed_replies: false     # typed chats stay silent unless toggled in the HUD
+  engine: kokoro                 # kokoro | pocket (voice cloning) | chatterbox
+  kokoro:
+    voice: af_heart              # af_bella, af_nicole, bf_emma, am_michael, ... (54 voices)
+    speed: 1.0
+    lang: en-us
+    model: models/tts/kokoro-v1.0.onnx
+    voices: models/tts/voices-v1.0.bin
+  pocket:                        # needs: setup.ps1 -Extras clone
+    voice: jane                  # built-in: alba, jane, mary, eve, anna, michael, george, ...
+    voice_sample: null           # e.g. data/voices/me.wav: 5-15 s of clean speech to clone
+    threads: 4                   # (cloning weights are gated: see docs/VOICE.md)
+  chatterbox:
+    device: cpu                  # "cuda" only if you accept the VRAM cost
+    voice_sample: null
+
+# ---------------------------------------------------------------- Tools
+tools:
+  # Tool groups Friday may use. Remove a group to switch those tools off entirely.
+  enabled_groups: [core, tasks, files, system, code, calendar, image, dev]
+  # Extra tools to always confirm (sensitive ones already do: file_move, file_delete,
+  # code_run_*, calendar_move_event / calendar_delete_event, task/note deletes, clipboard read).
+  require_confirmation: []
+  files:
+    roots: []                    # always-trusted folders; normally empty. Folders are trusted per
+                                 # environment in the HUD (+ button) or when Friday asks.
+  notifications:
+    windows_toast: true          # native Windows notification when a reminder fires
+  web_search:
+    enabled: true
+    engine: auto                 # auto (SearXNG, else ddgs) | searxng | ddgs
+    searxng_url: http://127.0.0.1:8888   # started by scripts/start-searxng.ps1
+    # Every token of results costs time: the GTX 1660 Super (no tensor cores) reads prompts at
+    # ~210 tok/s, so ~1,000 tokens of results add ~5 s. These defaults keep it near ~800.
+    max_results: 4               # results listed to the model
+    read_pages: 2                # top pages actually downloaded and read
+    chars_per_page: 1200         # most relevant text kept per page
+  dev:                           # coding mode (dev_* tools) inside trusted folders
+    timeout_s: 600               # longest single command (npm install, next build)
+  code_exec:
+    timeout_s: 20
+    workdir: data/sandbox
+
+calendar:
+  enabled: true
+  calendar_id: primary
+  credentials_file: secrets/credentials.json
+  token_file: secrets/token.json
+  min_break_minutes: 10          # gaps shorter than this count as back-to-back
+  focus_block_minutes: 90        # free stretch long enough for deep work
+  work_start_hour: 9
+  work_end_hour: 18
+
+# ---------------------------------------------------------------- Friday account
+account:
+  # Sign-in with a Friday account (always online). Keep false until the account server is
+  # deployed (docs/DEPLOY.md), then set true. Installer builds ship with it on.
+  enabled: false
+  cloud_url: https://friday.hamzadaniyal.com

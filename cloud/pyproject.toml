@@ -1,0 +1,27 @@
+[project]
+name = "friday-cloud"
+version = "0.1.0"
+description = "Friday accounts service: sign-up/login, email confirmation, onboarding, environments"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlmodel>=0.0.21",
+    "argon2-cffi>=23.1",
+    "httpx>=0.27",
+    "pg8000>=1.31",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.2", "ruff>=0.5"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["server"]
+
+[tool.ruff]
+line-length = 110

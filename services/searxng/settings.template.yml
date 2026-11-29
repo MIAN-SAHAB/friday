@@ -1,0 +1,61 @@
+# SearXNG settings for Friday (private, localhost-only metasearch).
+# scripts/start-searxng.ps1 copies this to services/searxng/run/settings.yml and fills in a
+# random secret_key on first start. Edit THIS file, then delete run/settings.yml to regenerate.
+use_default_settings:
+  engines:
+    # Load only fast general web engines: results come back when the slowest engine answers,
+    # so every extra engine adds latency. Add names from SearXNG's docs to widen coverage.
+    # (Wikipedia/Wikidata/OSM need `general.contact_url` set to YOUR contact to be enabled.)
+    # (brave was dropped: "HTTP connection error" from this network.)
+    keep_only:
+      - google
+      - bing
+      - duckduckgo
+      - mojeek
+      - startpage
+      # news category (used for "news / headlines / this week" questions)
+      - google news
+      - bing news
+      - duckduckgo news
+
+general:
+  instance_name: "Friday Search"
+  debug: false
+
+server:
+  bind_address: "127.0.0.1"   # never exposed to the network
+  port: 8888
+  secret_key: "__SECRET__"
+  limiter: false              # single local client (Friday), no bot protection needed
+  image_proxy: false
+  public_instance: false
+
+search:
+  safe_search: 1
+  autocomplete: ""
+  formats:
+    - html
+    - json                    # Friday reads the JSON API
+
+outgoing:
+  request_timeout: 2.5        # per engine; slow engines are dropped from that query
+  max_request_timeout: 5.0
+
+# Several of these are off by default in SearXNG; switch them on for normal queries.
+engines:
+  - name: google
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: mojeek
+    disabled: false
+  - name: startpage
+    disabled: false
+  - name: google news
+    disabled: false
+  - name: bing news
+    disabled: false
+  - name: duckduckgo news
+    disabled: false

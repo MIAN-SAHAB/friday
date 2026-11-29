@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Friday theme: warm dark plum with a violet -> rose accent. */
+@theme {
+  --color-bg: #0d0b12;
+  --color-surface: #16131d;
+  --color-surface2: #1f1a29;
+  --color-line: #2c2638;
+  --color-ink: #ede9f3;
+  --color-dim: #8f87a0;
+  --color-accent: #a78bfa;
+  --color-accent2: #f472b6;
+  --color-warn: #fbbf24;
+  --color-ok: #34d399;
+  --color-danger: #fb7185;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+.grad-text {
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.grad-bg { background: linear-gradient(135deg, var(--color-accent), var(--color-accent2)); }
+
+/* Slim scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.25s ease-out both; }
+
+/* Desktop app (frameless window): these areas move the window; controls inside stay clickable. */
+.drag { -webkit-app-region: drag; user-select: none; }
+.drag button, .drag input, .drag a, .drag label, .drag [role="button"], .no-drag { -webkit-app-region: no-drag; }

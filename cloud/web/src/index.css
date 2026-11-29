@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+/* Same palette as the Friday app: warm dark plum with a violet -> rose accent. */
+@theme {
+  --color-bg: #0d0b12;
+  --color-surface: #16131d;
+  --color-surface2: #1f1a29;
+  --color-line: #2c2638;
+  --color-ink: #ede9f3;
+  --color-dim: #8f87a0;
+  --color-accent: #a78bfa;
+  --color-accent2: #f472b6;
+  --color-warn: #fbbf24;
+  --color-ok: #34d399;
+  --color-danger: #fb7185;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+html, body, #root { min-height: 100%; margin: 0; }
+body {
+  background: radial-gradient(ellipse at top, rgba(167, 139, 250, 0.12), transparent 55%), var(--color-bg);
+  background-attachment: fixed;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.grad-text {
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.grad-bg { background: linear-gradient(135deg, var(--color-accent), var(--color-accent2)); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.35s ease-out both; }

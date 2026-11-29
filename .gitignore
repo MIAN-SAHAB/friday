@@ -1,0 +1,54 @@
+# --- Secrets (NEVER commit) ---
+.env
+secrets/*
+!secrets/.gitkeep
+!secrets/README.md
+credentials.json
+token.json
+client_secret*.json
+
+# --- Runtime data & model weights ---
+data/*
+!data/.gitkeep
+models/*
+!models/.gitkeep
+!models/README.md
+
+# --- Self-hosted helper services (cloned + installed by scripts) ---
+services/*/src/
+services/*/.venv/
+services/*/run/
+
+# --- Python ---
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Node / frontend ---
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.vite/
+
+# --- Audio scratch ---
+*.wav
+!backend/tests/fixtures/*.wav
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
+backend/tests/.tmp/
+desktop/release/
+desktop/build/
+services/*/bin/

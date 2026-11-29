@@ -1,0 +1,6 @@
+# Used by Vercel's Python runtime (api/index.py)
+fastapi>=0.115
+sqlmodel>=0.0.21
+argon2-cffi>=23.1
+httpx>=0.27
+pg8000>=1.31
