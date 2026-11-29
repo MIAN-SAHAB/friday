@@ -1,4 +1,5 @@
-# Vercel entry point: every /api/* request is routed here (see vercel.json).
+# Vercel entry point of the "api" service (entrypoint api.index:app in vercel.json).
+# Every /api/* request reaches it with the path unchanged, matching the /api/... routes.
 import sys
 from pathlib import Path
 
