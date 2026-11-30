@@ -584,6 +584,7 @@ def delete_chat(chat_id: str, user: Me, db: DB) -> dict[str, Any]:
 class ChatIn(BaseModel):
     text: str = Field(min_length=1, max_length=ai.MAX_INPUT)
     chat_id: str | None = None
+    voice: bool = False          # spoken in talk mode: the reply is read aloud
 
 
 @app.post("/api/chats/send")
@@ -598,7 +599,7 @@ def send_chat(body: ChatIn, user: Me, db: DB) -> StreamingResponse:
         db.add(chat)
         db.commit()
     ai.count_use(db, user)
-    messages = ai.chat_messages(db, chat, user, text)
+    messages = ai.chat_messages(db, chat, user, text, voice=body.voice)
     return StreamingResponse(ai.stream_web_chat(chat.id, messages, text, title),
                              media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})

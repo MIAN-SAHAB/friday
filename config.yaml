@@ -92,6 +92,7 @@ stt:
   cpu_threads: 6
   beam_size: 1
   download_dir: models/stt
+  hotwords: [YouTube, Steam, Lahore, Counter-Strike]   # names/places/apps you say often
 
 tts:
   enabled: true

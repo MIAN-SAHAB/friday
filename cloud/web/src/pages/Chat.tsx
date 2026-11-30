@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ChatSummary, type Me, type PublicConfig, sendCloudChat } from "../api";
 import { Link, Logo, navigate } from "../ui";
+import TalkMode from "./TalkMode";
 
 // The website talks to Friday two ways:
 //  - "pc":    the Friday app running on this computer (ws://127.0.0.1:8765), same account.
@@ -9,7 +10,7 @@ import { Link, Logo, navigate } from "../ui";
 const LOCAL_WS = "ws://127.0.0.1:8765/ws";
 
 type Mode = "pc" | "cloud";
-type Presence = "idle" | "thinking" | "speaking";
+type Presence = "idle" | "listening" | "thinking" | "speaking";
 interface Tool { name: string; ok?: boolean }
 interface Bubble { id: string; role: "user" | "assistant"; text: string; tools: Tool[]; streaming?: boolean; error?: boolean }
 interface Confirm { id: string; summary: string }
@@ -84,6 +85,8 @@ export default function Chat({ me, config }: { me: Me; config: PublicConfig | nu
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const cloudOn = !!config?.ai;
+  const [talk, setTalk] = useState(false);
+  const pcLevel = useRef({ value: 0 });
 
   // Prefer the PC when it's there.
   useEffect(() => {
@@ -110,7 +113,11 @@ export default function Chat({ me, config }: { me: Me; config: PublicConfig | nu
   local.handler.current = (ev) => {
     switch (ev.type) {
       case "state":
-        setPresence(ev.state === "thinking" ? "thinking" : ev.state === "speaking" ? "speaking" : "idle");
+        setPresence(ev.state === "thinking" ? "thinking" : ev.state === "speaking" ? "speaking"
+          : ev.state === "listening" ? "listening" : "idle");
+        break;
+      case "audio.level":  // her mic while listening, her voice while speaking
+        pcLevel.current.value = Math.min(1, Math.sqrt(Number(ev.rms) || 0) * 3.2);
         break;
       case "llm.token":
         setPresence("speaking");
@@ -127,6 +134,11 @@ export default function Chat({ me, config }: { me: Me; config: PublicConfig | nu
           i === b.tools.length - 1 ? { ...t, ok: !!ev.ok } : t) } : b));
         break;
       case "transcript":
+        if (ev.role === "user" && ev.source === "voice") {  // spoken to the PC's mic
+          const stamp = Date.now();
+          setMsgs((m) => [...m, { id: `u${stamp}`, role: "user", text: String(ev.text), tools: [] },
+            { id: `a${stamp}`, role: "assistant", text: "", tools: [], streaming: true }]);
+        }
         if (ev.role === "assistant" && ev.final) {
           patchLast((b) => (b.role === "assistant" ? { ...b, text: String(ev.text), streaming: false } : b));
           setPresence("idle");
@@ -149,9 +161,9 @@ export default function Chat({ me, config }: { me: Me; config: PublicConfig | nu
     }
   };
 
-  const busy = presence !== "idle" || msgs.some((m) => m.streaming);
+  const busy = (presence !== "idle" && presence !== "listening") || msgs.some((m) => m.streaming);
 
-  const submit = async (value?: string) => {
+  const submit = async (value?: string, voice = false) => {
     const t = (value ?? text).trim();
     if (!t || busy) return;
     setText("");
@@ -169,7 +181,7 @@ export default function Chat({ me, config }: { me: Me; config: PublicConfig | nu
       const id = await sendCloudChat(t, chatId, (piece) => {
         setPresence("speaking");
         patchLast((b) => ({ ...b, text: b.text + piece }));
-      }, abort.current.signal);
+      }, abort.current.signal, voice);
       if (!chatId) { setChatId(id); loadChats(); }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
@@ -345,6 +357,14 @@ export default function Chat({ me, config }: { me: Me; config: PublicConfig | nu
               disabled={!canSend} aria-label="Message Friday"
               placeholder={canSend ? "Message Friday…" : mode === "pc" ? "Waiting for Friday on your PC…" : "Cloud chat isn't available"}
               className="block max-h-[200px] flex-1 resize-none bg-transparent px-3 py-2 text-[15px] leading-6 outline-none placeholder:text-dim" />
+            <button type="button" onClick={() => setTalk(true)} disabled={!canSend} aria-label="Talk to Friday"
+              title={mode === "pc" ? "Talk to Friday (uses your PC's microphone)" : "Talk to Friday (uses this browser's microphone)"}
+              className={`grid h-10 w-10 place-items-center rounded-full transition disabled:opacity-30 ${
+                presence === "listening" ? "bg-ok/20 text-ok ring-2 ring-ok/50" : "text-dim hover:bg-surface2 hover:text-ink"}`}>
+              <svg viewBox="0 0 24 24" className="h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </button>
             {busy ? (
               <button type="button" onClick={stop} aria-label="Stop"
                 className="grid h-10 w-10 place-items-center rounded-full bg-warn/15 transition hover:bg-warn/25">
@@ -362,6 +382,23 @@ export default function Chat({ me, config }: { me: Me; config: PublicConfig | nu
           </p>
         </div>
       </main>
+
+      {talk && (() => {
+        const lastUser = [...msgs].reverse().find((m) => m.role === "user");
+        const reply = [...msgs].reverse().find((m) => m.role === "assistant");
+        return (
+          <TalkMode
+            mode={mode} name={name.split(" ")[0]}
+            lastUser={lastUser?.text ?? ""}
+            reply={reply ? { id: reply.id, text: reply.text, streaming: !!reply.streaming } : null}
+            send={(t) => submit(t, true)}
+            stop={stop}
+            pcState={presence}
+            pcLevel={pcLevel.current}
+            pcTalk={() => local.send({ type: "ui.push_to_talk" })}
+            onClose={() => setTalk(false)} />
+        );
+      })()}
     </div>
   );
 }

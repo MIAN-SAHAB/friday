@@ -94,6 +94,7 @@ stt:
   cpu_threads: 6
   beam_size: 1
   download_dir: models/stt
+  hotwords: [YouTube, Steam]      # names, places and apps you say often
 
 tts:
   enabled: true

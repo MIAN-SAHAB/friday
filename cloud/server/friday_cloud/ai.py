@@ -35,6 +35,12 @@ their files, calendar, reminders or memory; those live in the Friday app on thei
 ask for that kind of thing, say so briefly and suggest opening Friday on their computer."""
 
 
+VOICE_NOTE = """
+
+This message was spoken and your reply will be read aloud: answer in one to three short,
+natural sentences, like talking to a friend. No lists, markdown, links or emoji."""
+
+
 def check_enabled() -> None:
     if not config.ai_enabled:
         raise HTTPException(503, "Cloud chat isn't set up on this server yet.")
@@ -103,10 +109,12 @@ def _error_text(status: int, body: bytes) -> str:
 
 
 # ---------------------------------------------------------------- website chat
-def chat_messages(db: Session, chat: Chat, user: User, text: str) -> list[dict[str, str]]:
+def chat_messages(db: Session, chat: Chat, user: User, text: str, *,
+                  voice: bool = False) -> list[dict[str, str]]:
     rows = db.exec(select(ChatMessage).where(ChatMessage.chat_id == chat.id)
                    .order_by(ChatMessage.id.desc()).limit(HISTORY)).all()  # type: ignore[union-attr]
-    msgs = [{"role": "system", "content": system_prompt(db, user)}]
+    system = system_prompt(db, user) + (VOICE_NOTE if voice else "")
+    msgs = [{"role": "system", "content": system}]
     msgs += [{"role": r.role, "content": r.text} for r in reversed(rows)]
     msgs.append({"role": "user", "content": text})
     return msgs

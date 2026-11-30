@@ -73,3 +73,15 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .orb > span, .typing i { animation: none !important; }
 }
+
+/* Talk mode: a big orb whose waves follow your voice (listening) and hers (speaking). */
+.talk-orb { width: 260px; height: 260px; --lvl: 0; }
+.orb-wave { inset: 10%; border: 2px solid color-mix(in oklab, var(--color-accent) 50%, transparent);
+  opacity: 0; transition: transform 90ms linear, opacity 200ms; }
+.orb-listening .orb-wave, .orb-speaking .orb-wave {
+  opacity: calc(0.25 + var(--lvl) * 0.75); transform: scale(calc(1.05 + var(--lvl) * 0.55)); }
+.orb-listening .orb-wave2, .orb-speaking .orb-wave2 { transform: scale(calc(1.15 + var(--lvl) * 0.9)); opacity: calc(var(--lvl) * 0.6); }
+.orb-listening .orb-wave { border-color: color-mix(in oklab, var(--color-ok) 60%, transparent); }
+.orb-listening .orb-core { filter: hue-rotate(60deg) saturate(1.1); transform: scale(calc(1 + var(--lvl) * 0.12)); animation: none; }
+.orb-speaking.talk-orb .orb-core { transform: scale(calc(0.97 + var(--lvl) * 0.16)); animation: none; }
+.orb-listening.talk-orb { transform: scale(1.06); transition: transform 400ms ease; }

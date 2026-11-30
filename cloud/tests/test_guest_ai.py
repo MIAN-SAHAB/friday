@@ -142,3 +142,12 @@ def test_cloud_chat_off_without_a_key(client):  # noqa: F811
 def test_unrelated_client_has_no_access(client):  # noqa: F811
     assert client.get("/api/chats").status_code == 401
     assert isinstance(client, TestClient)
+
+
+def test_spoken_requests_ask_for_short_replies(client, gemini):  # noqa: F811
+    c = client
+    c.post("/api/auth/guest", json={"email": "g@example.com"})
+    c.post("/api/chats/send", json={"text": "hi", "voice": True})
+    c.post("/api/chats/send", json={"text": "hi again"})
+    assert "read aloud" in gemini[0]["messages"][0]["content"]
+    assert "read aloud" not in gemini[1]["messages"][0]["content"]

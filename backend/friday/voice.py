@@ -154,6 +154,8 @@ class VoiceService:
             from friday.audio.stt import WhisperSTT
 
             self.stt = WhisperSTT(cfg.stt, cfg.paths.resolve(cfg.stt.download_dir))
+        if cfg.assistant.user_name and hasattr(self.stt, "extra_hotwords"):
+            self.stt.extra_hotwords = [cfg.assistant.user_name]  # she should hear your name right
         self.stt.load()
         if self.speaker is None and cfg.tts.enabled:
             from friday.audio.io import Player, resolve_device

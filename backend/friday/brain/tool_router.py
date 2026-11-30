@@ -41,6 +41,7 @@ GROUP_KEYWORDS: dict[str, re.Pattern[str]] = {
         r"open (the|my) .*(file|folder))\b", re.I),
     "system": re.compile(
         r"\b(open|launch|start|run (the )?app|close the app|clipboard|copy (this|that)|paste|"
+        r"play|song|music|youtube|video|games?|steam|"
         r"cpu|ram|memory usage|gpu|vram|disk|storage|battery|uptime|system (stats|info)|"
         r"computer|pc|volume|website)\b", re.I),
     "code": re.compile(

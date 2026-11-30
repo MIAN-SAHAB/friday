@@ -27,6 +27,7 @@ class WhisperSTT:
         self.cfg = cfg
         self.download_root = download_root
         self._model = None
+        self.extra_hotwords: list[str] = []   # e.g. the user's name from their account
 
     @property
     def loaded(self) -> bool:
@@ -50,7 +51,8 @@ class WhisperSTT:
         segments, _ = self._model.transcribe(
             audio.astype(np.float32, copy=False), language="en", beam_size=self.cfg.beam_size,
             condition_on_previous_text=False, without_timestamps=True, vad_filter=False,
-            hotwords="Friday",  # biases decoding toward the assistant's name
+            # Biases decoding toward the assistant's name and the user's own words.
+            hotwords=" ".join(["Friday", *self.cfg.hotwords, *self.extra_hotwords])[:300],
         )
         parts = [s.text for s in segments
                  if not (s.no_speech_prob > 0.6 and s.avg_logprob < -0.8)]

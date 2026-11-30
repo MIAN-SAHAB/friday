@@ -74,11 +74,11 @@ export const api = {
 
 /** Sends a message to the cloud model; calls onText for each streamed piece. */
 export async function sendCloudChat(text: string, chatId: string | null, onText: (t: string) => void,
-                                    signal?: AbortSignal): Promise<string> {
+                                    signal?: AbortSignal, voice = false): Promise<string> {
   const r = await fetch("/api/chats/send", {
     method: "POST", credentials: "same-origin", signal,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, chat_id: chatId }),
+    body: JSON.stringify({ text, chat_id: chatId, voice }),
   });
   if (!r.ok || !r.body) {
     let msg = `Something went wrong (${r.status}).`;

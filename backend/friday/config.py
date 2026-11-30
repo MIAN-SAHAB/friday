@@ -145,6 +145,8 @@ class SttCfg(_Section):
     cpu_threads: int = 6
     beam_size: int = 1
     download_dir: Path = Path("models/stt")
+    # Words the recogniser should expect (names, places, apps): fixes e.g. "Lahore" -> "the horde".
+    hotwords: list[str] = Field(default_factory=lambda: ["YouTube", "Steam"])
 
 
 class TtsCfg(_Section):
