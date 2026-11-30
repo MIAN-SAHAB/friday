@@ -64,9 +64,20 @@ def add_account_routes(app: FastAPI, account: AccountService, settings: Settings
         return st.public()
 
 
+def allowed_origins(settings: Settings, account: AccountService | None = None) -> set[str]:
+    """Web pages that may talk to this Friday: the HUD, the dev server and the account website
+    (its Chat page can use Friday on this PC). Every other site is refused."""
+    port = settings.server.port
+    out = {*settings.server.cors_origins, f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+    if account is not None:
+        out.add(account.base)
+    return out
+
+
 def create_locked_app(settings: Settings, account: AccountService, restart: Callable[[], None]) -> FastAPI:
     app = FastAPI(title="Friday (signed out)", version=__version__)
-    app.add_middleware(CORSMiddleware, allow_origins=settings.server.cors_origins,
+    origins = allowed_origins(settings, account)
+    app.add_middleware(CORSMiddleware, allow_origins=sorted(origins),
                        allow_methods=["*"], allow_headers=["*"])
     add_account_routes(app, account, settings, restart)
 
@@ -76,6 +87,10 @@ def create_locked_app(settings: Settings, account: AccountService, restart: Call
 
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:
+        origin = websocket.headers.get("origin")
+        if origin and origin not in origins:
+            await websocket.close(code=1008)
+            return
         await websocket.accept()
         await websocket.send_json({"type": "hello", "version": __version__, "state": "idle",
                                    "assistant": settings.assistant.name, "locked": True,

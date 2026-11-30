@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, type PublicConfig } from "../api";
+import { api, ApiError, type Me, type PublicConfig } from "../api";
 import { Alert, AuthShell, Button, Divider, Field, GoogleButton, Link, navigate } from "../ui";
 
 const ERRORS: Record<string, string> = {
@@ -18,9 +18,10 @@ function strength(pw: string): { label: string; pct: number; ok: boolean } {
   return { label: ["Too short", "Weak", "Fair", "Good", "Strong", "Very strong"][s], pct: (s / 5) * 100, ok: pw.length >= 8 };
 }
 
-export function Signup({ config }: { config: PublicConfig | null }) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+export function Signup({ config, me }: { config: PublicConfig | null; me?: Me | null }) {
+  const guest = !!me?.user.guest;
+  const [name, setName] = useState(me?.user.name ?? "");
+  const [email, setEmail] = useState(guest ? me!.user.email : "");
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +33,8 @@ export function Signup({ config }: { config: PublicConfig | null }) {
     setBusy(true);
     setError("");
     try {
-      await api.signup(email, pw, name);
+      // A guest becomes a real account in place, keeping its chats and environments.
+      await (guest ? api.upgrade(email, pw, name) : api.signup(email, pw, name));
       navigate(`/check-email?email=${encodeURIComponent(email)}`);
     } catch (err) {
       setError((err as Error).message);
@@ -42,7 +44,9 @@ export function Signup({ config }: { config: PublicConfig | null }) {
   };
 
   return (
-    <AuthShell title="Create your account" subtitle={<>Already have one? <Link to={`/login${location.search}`} className="text-accent hover:underline">Sign in</Link></>}>
+    <AuthShell title={guest ? "Create your full account" : "Create your account"}
+      subtitle={guest ? "Your guest chats and environments come with you."
+        : <>Already have one? <Link to={`/login${location.search}`} className="text-accent hover:underline">Sign in</Link></>}>
       {config?.google && <><GoogleButton next={new URLSearchParams(location.search).get("next") ?? ""} /><Divider /></>}
       <form onSubmit={submit} className="space-y-4">
         <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" placeholder="What should Friday call you?" />
@@ -132,6 +136,10 @@ export function Login({ config, onSignedIn }: { config: PublicConfig | null; onS
         <Button busy={busy} type="submit" className="w-full">Sign in</Button>
         <p className="text-center text-sm"><Link to="/forgot" className="text-dim hover:text-ink">Forgot your password?</Link></p>
       </form>
+      <Divider text="no account?" />
+      <Button variant="ghost" className="w-full" onClick={() => navigate(`/guest${location.search}`)}>
+        Continue as guest (email only)
+      </Button>
     </AuthShell>
   );
 }
@@ -185,6 +193,39 @@ export function Reset() {
           <Button busy={busy} type="submit" className="w-full" disabled={!token}>Save password</Button>
         </form>
       )}
+    </AuthShell>
+  );
+}
+
+export function Guest({ onSignedIn }: { onSignedIn: () => Promise<boolean> }) {
+  const next = new URLSearchParams(location.search).get("next") ?? "";
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <AuthShell title="Continue as a guest"
+      subtitle="Just your email, no password. Create a full account any time and keep everything.">
+      <form className="space-y-4" onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError("");
+        try {
+          await api.guest(email, name);
+          await onSignedIn();
+          navigate(next || "/chat", true);
+        } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+      }}>
+        <Field label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" placeholder="What should Friday call you?" />
+        <Field label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
+        {error && <Alert>{error}</Alert>}
+        <Button busy={busy} type="submit" className="w-full">Continue as guest</Button>
+        <p className="text-xs leading-relaxed text-dim">
+          Guest access lives in this browser (and the Friday app you sign in to). Your chats and
+          environments move into a full account when you create one.
+        </p>
+      </form>
+      <p className="mt-4 text-center text-sm"><Link to={`/login${location.search}`} className="text-accent hover:underline">I have an account</Link></p>
     </AuthShell>
   );
 }

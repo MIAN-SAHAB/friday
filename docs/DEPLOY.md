@@ -53,6 +53,9 @@ calendar and stays in Testing):
    | `SMTP_USER` / `SMTP_PASSWORD` | from step 2 |
    | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | from step 3 (optional) |
    | `INSTALLER_URL` | link to the installer (step 6) |
+   | `GEMINI_API_KEY` | from aistudio.google.com → **Get API key** (optional: turns on the website's cloud chat and the desktop app's fallback when its local AI is off) |
+   | `GEMINI_MODEL` | optional, default `gemini-flash-latest` |
+   | `AI_DAILY_LIMIT` | optional, cloud messages per account per day (default 100; guests get a third) |
 
 4. **Deploy**. Tables are created automatically on first request.
 

@@ -56,6 +56,9 @@ interface FridayStore {
   environment: EnvironmentInfo | null;
   envVersion: number;              // bumps when environments change (switcher refetches)
   chatsVersion: number;            // bumps when the chat list may have changed
+  cloudLLM: boolean;               // local AI offline: Friday is thinking with the cloud model
+  talkMode: boolean;               // full-screen voice conversation view
+  setTalkMode: (on: boolean) => void;
   setHistory: (sessionId: string, turns: ChatTurn[]) => void;
   confirm: PendingConfirm | null;
   insights: Insight[];
@@ -116,6 +119,9 @@ export const useFriday = create<FridayStore>((set) => ({
   environment: null,
   envVersion: 0,
   chatsVersion: 0,
+  cloudLLM: false,
+  talkMode: false,
+  setTalkMode: (talkMode) => set({ talkMode }),
   setHistory: (sessionId, turns) => set((s) => (s.sessionId !== sessionId ? {} : {
     // A reply still streaming when the history arrived is not in it yet: keep it.
     messages: [...turnsToMessages(turns), ...s.messages.filter((m) => m.streaming)].slice(-MAX_MESSAGES),
@@ -134,7 +140,16 @@ export const useFriday = create<FridayStore>((set) => ({
       case "hello":
         set({ version: ev.version, state: ev.state, model: ev.model ?? null,
               sessionId: ev.session_id ?? null, voice: ev.voice ?? null,
-              environment: ev.environment ?? null, locked: !!ev.locked, account: ev.account ?? null });
+              environment: ev.environment ?? null, locked: !!ev.locked, account: ev.account ?? null,
+              cloudLLM: !!ev.cloud_llm });
+        break;
+      case "llm.fallback":
+        set((s) => ({ cloudLLM: ev.active, toasts: ev.active === s.cloudLLM ? s.toasts : [...s.toasts, {
+          id: `fb${ev.ts}`,
+          title: ev.active ? "Using cloud AI" : "Local AI is back",
+          body: ev.active ? "Friday's local AI isn't running, so she's thinking with the cloud model (Gemini) for now."
+            : "Friday is thinking on your PC again.",
+        }] }));
         break;
       case "image.progress":
         set({ imageProgress: ev.phase === "Done" ? null : { step: ev.step, steps: ev.steps, phase: ev.phase } });

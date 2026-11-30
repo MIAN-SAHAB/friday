@@ -13,6 +13,7 @@ import { SignIn } from "./pages/SignIn";
 import { ChatPanel } from "./panels/ChatPanel";
 import { ConfirmDialog } from "./panels/ConfirmDialog";
 import { Toasts } from "./panels/Toasts";
+import { TalkMode } from "./components/TalkMode";
 import { useFriday } from "./store/useFriday";
 
 const SIDEBAR_KEY = "friday.sidebar";
@@ -22,7 +23,7 @@ function readSidebar(): boolean {
 }
 
 export default function App() {
-  const { connection, state, page, environment, locked } = useFriday();
+  const { connection, state, page, environment, locked, cloudLLM } = useFriday();
   const [open, setOpen] = useState(readSidebar);
   const desktop = isDesktop();
   useEffect(() => {
@@ -51,6 +52,10 @@ export default function App() {
             {page === "chat" ? <>{environment?.name ?? ""}</> : PAGE_LABEL[page]}
           </span>
           <span className="flex-1" />
+          {cloudLLM && connection === "open" && (
+            <span title="Friday's local AI (Ollama) isn't running, so she's using the cloud model through your account."
+              className="rounded-full bg-accent2/15 px-3 py-1 text-xs text-accent2">Cloud AI</span>
+          )}
           {connection !== "open" ? (
             <span className="rounded-full bg-warn/15 px-3 py-1 text-xs text-warn">
               {connection === "connecting" ? "Connecting…" : "Backend offline"}</span>
@@ -73,6 +78,7 @@ export default function App() {
       </main>
       <ConfirmDialog />
       <Toasts />
+      <TalkMode />
     </div>
   );
 }

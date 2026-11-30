@@ -132,7 +132,7 @@ export interface ModelInfo {
 export interface AccountInfo {
   status: "signed_in" | "signed_out" | "offline" | "error";
   message: string;
-  user: { id: string; email: string; name: string; google?: boolean } | null;
+  user: { id: string; email: string; name: string; google?: boolean; guest?: boolean } | null;
   profile: Record<string, string | string[]>;
 }
 
@@ -158,7 +158,8 @@ type Ts = { ts: number };
 export type ServerEvent =
   | { type: "hello"; version: string; state: AssistantState; assistant: string; model?: string;
       session_id?: string; voice?: VoiceStatus; environment?: EnvironmentInfo;
-      locked?: boolean; account?: AccountInfo | null }
+      locked?: boolean; account?: AccountInfo | null; cloud_llm?: boolean }
+  | ({ type: "llm.fallback"; active: boolean; reason: string } & Ts)
   | ({ type: "workspace"; active: EnvironmentInfo } & Ts)
   | ({ type: "model"; name: string } & Ts)
   | ({ type: "suggestion"; id: number; title: string; body: string; action: string } & Ts)

@@ -47,7 +47,7 @@ class AccountState:
 
     def public(self) -> dict[str, Any]:
         return {"status": self.status, "message": self.message,
-                "user": ({k: self.user.get(k) for k in ("id", "email", "name", "google")}
+                "user": ({k: self.user.get(k) for k in ("id", "email", "name", "google", "guest")}
                          if self.user else None),
                 "profile": self.profile}
 
@@ -138,6 +138,7 @@ class AccountService:
         """Settings whose data folder (and calendar sign-in) belong to this account."""
         uid = self.state.user["id"]
         root = self.settings.paths.data / "accounts" / uid
+        self._adopt_guest(root)
         root.mkdir(parents=True, exist_ok=True)
         self._adopt_legacy(root)
         paths = self.settings.paths.model_copy(update={"data_dir": root})
@@ -146,6 +147,23 @@ class AccountService:
         assistant = self.settings.assistant.model_copy(
             update={"user_name": name or self.settings.assistant.user_name})
         return self.settings.model_copy(update={"paths": paths, "calendar": cal, "assistant": assistant})
+
+    def _adopt_guest(self, root: Path) -> None:
+        """A guest on this PC became (or signed in to) a full account: the account server lists
+        the merged guest ids, and the guest's local chats, memory and environments move over
+        when the account has no data on this PC yet."""
+        if root.exists() and any(root.iterdir()):
+            return
+        accounts = self.settings.paths.data / "accounts"
+        for gid in self.state.user.get("absorbed") or []:
+            src = accounts / str(gid)
+            if gid and str(gid).isalnum() and src.is_dir():
+                root.parent.mkdir(parents=True, exist_ok=True)
+                if root.exists():
+                    root.rmdir()
+                shutil.move(str(src), str(root))
+                log.info("Moved guest data %s into account %s", gid, self.state.user.get("id"))
+                return
 
     def _adopt_legacy(self, root: Path) -> None:
         """Data from before accounts goes to the first account that signs in on this PC."""

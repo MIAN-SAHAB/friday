@@ -73,6 +73,9 @@ class LLMCfg(_Section):
     think_mode: Literal["auto", "always", "never"] = "auto"
     keep_alive: str = "30m"
     request_timeout_s: float = 120
+    # Signed in and the local AI (Ollama) isn't running: think with the cloud model (Gemini)
+    # through the Friday account instead of not answering. false = strictly local.
+    cloud_fallback: bool = True
 
 
 class AgentCfg(_Section):

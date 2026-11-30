@@ -33,6 +33,9 @@ from friday.orchestrator import Orchestrator
 from friday.tts.speaker import Speaker
 from friday.tts.text import SentenceChunker
 
+# Said when Friday starts using a tool before she has said anything for this turn.
+FILLERS = ("One sec.", "Let me check.", "On it.", "Give me a moment.", "Okay, let me look.")
+
 log = logging.getLogger(__name__)
 
 YES = re.compile(r"^\W*(yes|yeah|yep|yup|sure|ok(ay)?|approve[d]?|confirm(ed)?|do it|go ahead|"
@@ -81,6 +84,8 @@ class VoiceService:
         self._frame_n = 0
         # output state
         self._spoken_turn: str | None = None
+        self._said = False                 # anything spoken yet for the current turn
+        self._filler_n = 0
         self._voice_turn: str | None = None  # turn started by voice -> follow-up afterwards
         self._turn_done = False
         self._chunker = SentenceChunker()
@@ -464,6 +469,7 @@ class VoiceService:
             self._voice_turn = turn if voice else None
             self._turn_done = False
             self._chunker, self._hold, self._held = SentenceChunker(), False, ""
+            self._said = False
             if self.mode == "followup":
                 self._to_wake()
             return
@@ -490,6 +496,9 @@ class VoiceService:
                     self._hold = False
                     self._say_all(self._chunker.feed(self._held))
                     self._held = ""
+                if not self._said:  # like a person: acknowledge before going quiet to work
+                    self._filler_n += 1
+                    self._say_all([FILLERS[self._filler_n % len(FILLERS)]])
             case "llm.retract":
                 if not self._hold:
                     sp.stop()
@@ -511,6 +520,7 @@ class VoiceService:
 
     def _say_all(self, sentences: list[str]) -> None:
         for s in sentences:
+            self._said = self._said or bool(s.strip())
             self.speaker.say(s)
 
     def _ask_confirmation(self, ev: dict[str, Any]) -> None:

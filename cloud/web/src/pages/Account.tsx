@@ -72,13 +72,29 @@ export default function Account({ me, config, onChange }: { me: Me; config: Publ
     <div className="mx-auto max-w-4xl px-4 py-8">
       <header className="mb-10 flex items-center justify-between">
         <Logo />
-        <Button variant="ghost" onClick={async () => { await api.logout(); onChange(); navigate("/", true); }}>Sign out</Button>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => navigate("/chat")}>Chat with Friday</Button>
+          <Button variant="ghost" onClick={async () => { await api.logout(); onChange(); navigate("/", true); }}>Sign out</Button>
+        </div>
       </header>
+
+      {me.user.guest && (
+        <Card className="mb-8 flex flex-col items-start gap-4 border-accent/40 sm:flex-row sm:items-center">
+          <div className="flex-1">
+            <h2 className="text-lg font-semibold">You're using Friday as a guest</h2>
+            <p className="mt-1 text-sm text-dim">Create a full account to sign in anywhere. Your chats and environments come with you.</p>
+          </div>
+          <Button onClick={() => navigate("/signup")}>Create account</Button>
+        </Card>
+      )}
+      {!me.user.guest && !me.user.email_verified && (
+        <div className="mb-8"><Alert kind="info">Confirm your email to finish creating your account: we sent a link to {me.user.email}.</Alert></div>
+      )}
 
       <h1 className="text-3xl font-semibold">
         {welcome ? "You're all set" : "Hi"}, <span className="grad-text">{(a.name as string) || me.user.name || "there"}</span>
       </h1>
-      <p className="mt-2 text-dim">{me.user.email}{me.user.google ? " · signed in with Google" : ""}</p>
+      <p className="mt-2 text-dim">{me.user.email}{me.user.guest ? " · guest" : me.user.google ? " · signed in with Google" : ""}</p>
 
       <div className="mt-8 grid gap-5">
         <Card className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">

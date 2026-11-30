@@ -19,12 +19,13 @@ from friday.api.chats import router as chats_router
 from friday.api.memory import router as memory_router
 from friday.api.organizer import router as organizer_router
 from friday.api.workspaces import router as workspaces_router
-from friday.brain.llm_client import LLM, Embedder
+from friday.brain.cloud_llm import CloudLLM, FallbackLLM
+from friday.brain.llm_client import LLM, Embedder, OllamaLLM
 from friday.config import REPO_ROOT, Settings, get_settings
 from friday.container import Friday
 from friday.events import EventBus
 from friday.health import check_ollama, check_wakeword, check_web
-from friday.locked import add_account_routes, create_locked_app
+from friday.locked import add_account_routes, allowed_origins, create_locked_app
 from friday.voice import VoiceService
 
 log = logging.getLogger("friday")
@@ -47,6 +48,13 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None,
                restart: Callable[[], None] | None = None) -> FastAPI:
     settings = settings or get_settings()
     bus = EventBus()
+    fallback: FallbackLLM | None = None
+    if llm is None and account is not None and settings.llm.cloud_fallback:
+        # Local AI first; the account's cloud model only when Ollama can't answer at all.
+        fallback = FallbackLLM(
+            OllamaLLM(settings), CloudLLM(account.base, account.token),
+            on_switch=lambda active, why: bus.publish("llm.fallback", active=active, reason=why))
+        llm = fallback
     friday = Friday.build(settings, bus, llm=llm, embedder=embedder)
     if account is not None:  # signed-in desktop app: Friday knows who she's working for
         friday.agent.about_user = account.about_user()
@@ -105,12 +113,24 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None,
     def voice_status() -> dict:
         return voice.status() if voice else {"enabled": False, "ready": False}
 
+    # Who may talk to this Friday from a web page: the HUD itself, the dev server and the
+    # account website (its Chat page uses Friday on this PC). Any other site is refused, so a
+    # random web page can't drive Friday through the browser.
+    origins = allowed_origins(settings, account)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.server.cors_origins,
+        allow_origins=sorted(origins),
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def private_network(request, call_next):  # Chrome: public site -> 127.0.0.1 preflight
+        response = await call_next(request)
+        if (request.method == "OPTIONS" and request.headers.get("origin") in origins
+                and request.headers.get("access-control-request-private-network")):
+            response.headers["Access-Control-Allow-Private-Network"] = "true"
+        return response
     app.include_router(memory_router)
     app.include_router(chats_router)
     app.include_router(workspaces_router)
@@ -194,10 +214,16 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None,
 
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:
+        origin = websocket.headers.get("origin")
+        if origin and origin not in origins:
+            log.warning("Refused a WebSocket from %s", origin)
+            await websocket.close(code=1008)
+            return
         await websocket.accept()
         async with bus.subscribe() as queue:
             await websocket.send_json(
                 {"type": "hello", "version": __version__, "state": bus.state,
+                 "cloud_llm": bool(fallback and fallback.using_cloud),
                  "assistant": settings.assistant.name, "model": friday.models.current,
                  "session_id": friday.orchestrator.session_id, "voice": voice_status(),
                  "environment": friday.workspace.active_summary(),

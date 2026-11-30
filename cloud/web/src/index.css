@@ -42,3 +42,34 @@ body {
   summary, input[type="checkbox"], input[type="radio"] { cursor: pointer; }
   button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
 }
+
+/* Friday's orb on the web: breathes when idle, swirls while thinking, pulses while talking. */
+.orb { position: relative; display: grid; place-items: center; }
+.orb > span { position: absolute; border-radius: 9999px; }
+.orb-core {
+  inset: 18%;
+  background: radial-gradient(circle at 35% 30%, #fff8 0%, var(--color-accent) 35%, var(--color-accent2) 75%, transparent 100%);
+  box-shadow: 0 0 40px -4px var(--color-accent), 0 0 80px -10px var(--color-accent2);
+  animation: orb-breathe 4s ease-in-out infinite;
+}
+.orb-ring { inset: 4%; border: 1.5px solid color-mix(in oklab, var(--color-accent) 45%, transparent); animation: orb-spin 9s linear infinite; border-top-color: transparent; }
+.orb-ring2 { inset: 0; border-color: color-mix(in oklab, var(--color-accent2) 30%, transparent); border-bottom-color: transparent; animation-duration: 14s; animation-direction: reverse; }
+.orb-thinking .orb-core { animation: orb-breathe 1.2s ease-in-out infinite; filter: hue-rotate(-25deg) saturate(1.2); }
+.orb-thinking .orb-ring { animation-duration: 1.6s; border-color: color-mix(in oklab, var(--color-warn) 60%, transparent); border-top-color: transparent; }
+.orb-thinking .orb-ring2 { animation-duration: 2.4s; }
+.orb-speaking .orb-core { animation: orb-talk 0.45s ease-in-out infinite alternate; }
+.orb-speaking .orb-ring { animation: orb-spin 4s linear infinite, orb-ripple 1.2s ease-out infinite; }
+@keyframes orb-breathe { 0%, 100% { transform: scale(0.94); opacity: 0.9; } 50% { transform: scale(1.04); opacity: 1; } }
+@keyframes orb-talk { from { transform: scale(0.95); } to { transform: scale(1.1); } }
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+@keyframes orb-ripple { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent2) 40%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+
+.typing { display: inline-flex; gap: 4px; padding: 8px 0; }
+.typing i { width: 7px; height: 7px; border-radius: 9999px; background: var(--color-dim); animation: typing 1.2s infinite ease-in-out; }
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing { 0%, 60%, 100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .orb > span, .typing i { animation: none !important; }
+}

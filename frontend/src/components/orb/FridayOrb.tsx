@@ -48,6 +48,59 @@ function glowTexture(): CanvasTexture {
   return new CanvasTexture(c);
 }
 
+function ring(count: number): BufferGeometry {
+  // A flat circle facing the camera: the "ear" that ripples while she listens and talks.
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    pos.set([Math.cos(a), Math.sin(a), 0], i * 3);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(pos, 3));
+  return g;
+}
+
+function Halo({ state, level }: { state: AssistantState; level: { current: number } }) {
+  const r0 = useRef<Group>(null);
+  const r1 = useRef<Group>(null);
+  const m0 = useRef<PointsMaterial>(null);
+  const m1 = useRef<PointsMaterial>(null);
+  const geo = useMemo(() => ring(160), []);
+  const target = useMemo(() => new Color(), []);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    const live = state === "listening" || state === "speaking";
+    target.set(STATE_COLORS[state]);
+    [[r0, m0], [r1, m1]].forEach(([r, m], i) => {
+      const g = (r as typeof r0).current;
+      const mat = (m as typeof m0).current;
+      if (!g || !mat) return;
+      // Listening / speaking: rings ripple outward with the voice. Thinking: they tilt and orbit.
+      const phase = (t * (state === "thinking" ? 0.9 : 0.6) + i * 0.5) % 1;
+      g.scale.setScalar(live ? 1.12 + phase * 0.45 + level.current * 0.5 : 1.2 + i * 0.08);
+      g.rotation.z = t * (state === "thinking" ? 1.4 : 0.2) * (i ? -1 : 1);
+      g.rotation.x = state === "thinking" ? Math.sin(t * 1.3 + i) * 0.9 : 0;
+      mat.color.lerp(target, 0.1);
+      mat.opacity = live ? (1 - phase) * (0.35 + level.current * 0.9)
+        : state === "thinking" ? 0.45 : 0.12;
+    });
+  });
+
+  return (
+    <>
+      {[[r0, m0], [r1, m1]].map(([r, m], i) => (
+        <group key={i} ref={r as typeof r0}>
+          <points geometry={geo}>
+            <pointsMaterial ref={m as typeof m0} size={0.03} color={STATE_COLORS.idle} transparent
+              opacity={0.2} blending={AdditiveBlending} depthWrite={false} />
+          </points>
+        </group>
+      ))}
+    </>
+  );
+}
+
 function Core({ state }: { state: AssistantState }) {
   const group = useRef<Group>(null);
   const pts = useRef<PointsMaterial>(null);
@@ -75,6 +128,8 @@ function Core({ state }: { state: AssistantState }) {
   });
 
   return (
+    <>
+    <Halo state={state} level={smooth} />
     <group ref={group}>
       <points geometry={geo}>
         <pointsMaterial ref={pts} size={0.035} color={STATE_COLORS.idle} transparent opacity={0.9}
@@ -85,6 +140,7 @@ function Core({ state }: { state: AssistantState }) {
           blending={AdditiveBlending} depthWrite={false} />
       </sprite>
     </group>
+    </>
   );
 }
 

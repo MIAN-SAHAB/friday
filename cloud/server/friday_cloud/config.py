@@ -9,6 +9,10 @@ SMTP_FROM             optional display sender, e.g. "Friday <you@gmail.com>"
 GOOGLE_CLIENT_ID      Google OAuth web client (optional: Google sign-in hidden without it)
 GOOGLE_CLIENT_SECRET
 INSTALLER_URL         link to the Windows installer (e.g. a GitHub release asset)
+GEMINI_API_KEY        Google AI Studio key: web chat and the desktop app's fallback when its
+                      local AI is offline (optional: cloud chat is off without it)
+GEMINI_MODEL          default gemini-flash-latest
+AI_DAILY_LIMIT        cloud-model messages per account per day (default 100; guests get a third)
 """
 
 from __future__ import annotations
@@ -28,10 +32,17 @@ class Config:
     google_client_secret: str
     installer_url: str
     secure_cookies: bool
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-flash-latest"
+    ai_daily_limit: int = 100
 
     @property
     def google_enabled(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def ai_enabled(self) -> bool:
+        return bool(self.gemini_api_key)
 
     @property
     def email_enabled(self) -> bool:
@@ -51,6 +62,9 @@ def load() -> Config:
         google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
         installer_url=os.environ.get("INSTALLER_URL", ""),
         secure_cookies=public.startswith("https://"),
+        gemini_api_key=os.environ.get("GEMINI_API_KEY", "").strip(),
+        gemini_model=os.environ.get("GEMINI_MODEL", "").strip() or "gemini-flash-latest",
+        ai_daily_limit=int(os.environ.get("AI_DAILY_LIMIT", "100") or 100),
     )
 
 

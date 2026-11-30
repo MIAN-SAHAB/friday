@@ -3,6 +3,7 @@ import { api, type Suggestion } from "../api";
 import { FridayOrb, STATE_COLORS } from "../components/orb/FridayOrb";
 import { type ChatMessage, type ToolActivity, useFriday } from "../store/useFriday";
 import { send } from "../ws/client";
+import type { AssistantState } from "../ws/protocol";
 import { AddMenu } from "./AddMenu";
 import { ModelPicker } from "./ModelPicker";
 
@@ -132,6 +133,27 @@ function Message({ m }: { m: ChatMessage }) {
 
 const MAX_INPUT_PX = 200;
 
+function greeting(name: string): string {
+  const h = new Date().getHours();
+  const part = h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return name ? `${part}, ${name.split(" ")[0]}` : `${part}, I'm Friday`;
+}
+
+/** While a conversation is on screen, a small live Friday floats above the input: she visibly
+ *  listens, thinks and talks instead of only showing text. */
+function Presence({ state, onOpen }: { state: AssistantState; onOpen: () => void }) {
+  if (state === "idle") return null;
+  const label = state === "listening" ? "Listening…" : state === "thinking" ? "Thinking…" : "Speaking…";
+  return (
+    <button onClick={onOpen} title="Open talk mode"
+      className="rise mx-auto mb-2 flex items-center gap-2 rounded-full border border-line bg-surface/90 py-1 pl-1 pr-4 text-xs shadow-lg shadow-black/30 backdrop-blur"
+      style={{ color: STATE_COLORS[state] }}>
+      <span className="h-9 w-9"><FridayOrb state={state} /></span>
+      {label}
+    </button>
+  );
+}
+
 export function ChatPanel() {
   const messages = useFriday((s) => s.messages);
   const state = useFriday((s) => s.state);
@@ -141,6 +163,8 @@ export function ChatPanel() {
   const voice = useFriday((s) => s.voice);
   const env = useFriday((s) => s.environment);
   const voiceReady = connected && !!voice?.ready;
+  const userName = useFriday((s) => String(s.account?.profile?.name || s.account?.user?.name || ""));
+  const setTalkMode = useFriday((s) => s.setTalkMode);
   const [text, setText] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -192,7 +216,7 @@ export function ChatPanel() {
           <div className="flex h-full flex-col items-center justify-center gap-6 px-6 pb-10">
             <div className="h-56 w-56"><FridayOrb state={state} /></div>
             <div className="text-center">
-              <h2 className="text-3xl font-semibold">Hi, I'm <span className="grad-text">Friday</span></h2>
+              <h2 className="text-3xl font-semibold">{greeting(userName)}<span className="grad-text">.</span></h2>
               <p className="mt-2 text-dim">
                 {voice?.ready && voice.mic_on ? "Say “Friday, …” or type below." : "Type below to get started."}
                 {env && !env.default ? <> Working in <span className="text-ink">{env.name}</span>.</> : null}
@@ -229,7 +253,8 @@ export function ChatPanel() {
         )}
       </div>
 
-      <div className="px-4 pb-4">
+      <div className="flex flex-col px-4 pb-4">
+        {!empty && <Presence state={state} onOpen={() => setTalkMode(true)} />}
         <form onSubmit={(e) => { e.preventDefault(); submit(); }}
           className="mx-auto max-w-3xl rounded-2xl border border-line bg-surface p-2 shadow-xl shadow-black/30 transition focus-within:border-accent/60">
           <textarea ref={input} rows={1} value={text} onChange={(e) => setText(e.target.value)}
@@ -241,6 +266,15 @@ export function ChatPanel() {
             <ModelPicker />
             <span className="flex-1" />
             <span className="hidden text-[11px] text-dim sm:inline">Shift+Enter for a new line</span>
+            {voiceReady && (
+              <button type="button" onClick={() => setTalkMode(true)} title="Talk mode: a face-to-face voice conversation"
+                aria-label="Talk mode"
+                className="grid h-9 w-9 place-items-center rounded-full text-dim transition hover:bg-surface2 hover:text-ink">
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4" />
+                </svg>
+              </button>
+            )}
             {voiceReady && (
               <button type="button" onClick={() => send({ type: "ui.push_to_talk" })}
                 title={`Talk to Friday (${voice?.hotkey?.toUpperCase() ?? ""})`} aria-label="Talk"
