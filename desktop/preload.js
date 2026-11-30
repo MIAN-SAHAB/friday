@@ -9,6 +9,13 @@ contextBridge.exposeInMainWorld("fridayDesktop", {
   // Custom title bar buttons. Returns whether the window is now maximized.
   window: (action) => ipcRenderer.invoke("window",
     ["minimize", "toggle-maximize", "close"].includes(action) ? action : "noop"),
+  // App updates: {state, version, available, percent, error}; "check" | "install" | "status".
+  update: (action) => ipcRenderer.invoke("update", ["check", "install"].includes(action) ? action : "status"),
+  onUpdate: (cb) => {
+    const h = (_e, v) => cb(v);
+    ipcRenderer.on("update:status", h);
+    return () => ipcRenderer.removeListener("update:status", h);
+  },
   onMaximized: (cb) => {
     const h = (_e, v) => cb(Boolean(v));
     ipcRenderer.on("window:maximized", h);

@@ -67,11 +67,28 @@ add the record Vercel shows (a `CNAME` `friday` → `cname.vercel-dns.com`). HTT
 ## 6. The installer
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1
+powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Publish -Notes notes.md
 ```
 
-Upload `desktop\release\Friday-Setup-<version>.exe` somewhere public, e.g. a **GitHub Release**
-of a public repo (free, no size issue for 130 MB), and set its download URL as `INSTALLER_URL`.
+`-Publish` creates the GitHub Release `v<version>` with the installer, its `.blockmap`,
+`latest.yml` and a copy named `Friday-Setup.exe`. Set `INSTALLER_URL` once to
+`https://github.com/MIAN-SAHAB/friday/releases/latest/download/Friday-Setup.exe`: it always
+serves the newest release.
+
+### Updates
+
+Installed Friday (0.3.0 and later) updates itself from GitHub Releases: it checks on start and
+every 4 hours, downloads in the background, then shows "Friday X is ready – Restart now" (also in
+the tray menu and Settings → Updates). Personal data, Python and models stay. To ship an update:
+
+1. Bump the version in `desktop/package.json` (and `frontend/package.json`,
+   `backend/pyproject.toml`, `backend/friday/__init__.py`).
+2. Run the build with `-Publish`. Installed copies pick it up within a few hours.
+
+The log is `%LOCALAPPDATA%\Friday\data\logs\updates.log` (startup errors: `desktop.log`). For a
+local test, serve a folder with a newer build's `.exe`, `.blockmap` and `latest.yml` and start
+Friday with `FRIDAY_UPDATE_URL=http://127.0.0.1:<port>/` (`FRIDAY_UPDATE_TEST_INSTALL=1`
+installs as soon as it's downloaded).
 
 The installer isn't code-signed, so Windows SmartScreen shows "Windows protected your PC" →
 **More info → Run anyway**. A code-signing certificate (~$100+/year) removes that.

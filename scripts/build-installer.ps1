@@ -5,7 +5,19 @@
   The installer contains the desktop app, Friday's code, the HUD and uv (to set up Python).
   On first start the app installs Python packages, Ollama (asks first) and the AI models into
   %LOCALAPPDATA%\Friday, so the installer itself stays small (~120 MB).
+
+.PARAMETER Publish
+  Also publish a GitHub Release (needs the GitHub CLI, signed in) with everything installed
+  Fridays need to update themselves: the installer, its .blockmap and latest.yml, plus a copy
+  named Friday-Setup.exe for the website's "latest" download link.
+
+.PARAMETER Notes
+  Markdown file with the release notes (with -Publish).
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Publish -Notes notes.md
 #>
+param([switch]$Publish, [string]$Notes = '')
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $UvVersion = '0.13.8'
@@ -34,4 +46,21 @@ node node_modules\electron\install.js
 npx electron-builder --win nsis
 if ($LASTEXITCODE) { throw 'electron-builder failed' }
 Pop-Location
-Get-ChildItem "$Root\desktop\release\*.exe" | ForEach-Object { Write-Host "Built $($_.FullName) ($([math]::Round($_.Length / 1MB)) MB)" -ForegroundColor Green }
+$Version = (Get-Content "$Root\desktop\package.json" -Raw | ConvertFrom-Json).version
+$Release = "$Root\desktop\release"
+$Exe = "$Release\Friday-Setup-$Version.exe"
+if (-not (Test-Path $Exe) -or -not (Test-Path "$Release\latest.yml")) { throw "Build output missing for $Version" }
+Write-Host "Built $Exe ($([math]::Round((Get-Item $Exe).Length / 1MB)) MB)" -ForegroundColor Green
+
+if ($Publish) {
+    Write-Host "==> GitHub Release v$Version" -ForegroundColor Cyan
+    $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
+    if (-not $gh) { $gh = 'C:\Program Files\GitHub CLI\gh.exe' }
+    $latest = Join-Path $env:TEMP 'Friday-Setup.exe'
+    Copy-Item $Exe $latest -Force
+    $notesArgs = if ($Notes) { @('--notes-file', $Notes) } else { @('--generate-notes') }
+    & $gh release create "v$Version" $Exe "$Exe.blockmap" "$Release\latest.yml" $latest `
+        --repo MIAN-SAHAB/friday --latest --title "Friday $Version" @notesArgs
+    if ($LASTEXITCODE) { throw 'Publishing the release failed' }
+    Write-Host "Published. Installed Fridays update within a few hours." -ForegroundColor Green
+}

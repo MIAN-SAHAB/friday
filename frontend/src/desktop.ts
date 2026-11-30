@@ -2,11 +2,21 @@
 // window.fridayDesktop; in a normal browser the backend opens Windows' own dialog instead.
 import { api } from "./api";
 
+export interface UpdateStatus {
+  state: "dev" | "idle" | "checking" | "none" | "downloading" | "ready" | "error";
+  version: string;            // the running version
+  available: string | null;   // the newer version being downloaded / ready
+  percent: number;
+  error: string;
+}
+
 export interface DesktopBridge {
   isDesktop: true;
   pick: (kind: "folder" | "files") => Promise<string[]>;
   window?: (action: "minimize" | "toggle-maximize" | "close") => Promise<boolean>;
   onMaximized?: (cb: (maximized: boolean) => void) => () => void;
+  update?: (action: "check" | "install" | "status") => Promise<UpdateStatus | boolean>;
+  onUpdate?: (cb: (s: UpdateStatus) => void) => () => void;
 }
 
 declare global {

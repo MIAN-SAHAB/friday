@@ -14,6 +14,7 @@ import { ChatPanel } from "./panels/ChatPanel";
 import { ConfirmDialog } from "./panels/ConfirmDialog";
 import { Toasts } from "./panels/Toasts";
 import { TalkMode } from "./components/TalkMode";
+import { UpdateBanner } from "./components/Updates";
 import { useFriday } from "./store/useFriday";
 
 const SIDEBAR_KEY = "friday.sidebar";
@@ -67,6 +68,7 @@ export default function App() {
           )}
           <WindowControls />
         </header>
+        <UpdateBanner />
         <div className="min-h-0 flex-1">
           {page === "chat" && <ChatPanel />}
           {page === "calendar" && <CalendarPage />}

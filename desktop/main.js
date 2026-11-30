@@ -6,7 +6,7 @@
 // keeps listening when the window is closed) and the custom title bar live here too.
 // The window only ever shows the local HUD; other links open in the default browser.
 
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, shell } = require("electron");
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -275,7 +275,21 @@ async function waitForBackend(seconds) {
   return false;
 }
 
+/** Right after an update the previous version's backend can still be running: stop it (only
+ *  processes from Friday's own Python environment) so the new code and packages are used. */
+function stopStaleBackend() {
+  const ps = `Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '${VENV.replace(/'/g, "''")}\\*' } | ` +
+    "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
+  spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { windowsHide: true, timeout: 20000 });
+}
+
 async function ensureServices() {
+  const updated = PACKAGED && readSetup().version !== app.getVersion();
+  if (updated && await ping(`${HUD_URL}api/health`)) {
+    setStatus("Finishing the update…");
+    stopStaleBackend();
+    for (let i = 0; i < 20 && await ping(`${HUD_URL}api/health`); i++) await sleep(500);
+  }
   if (await ping(`${HUD_URL}api/health`)) return; // already running (e.g. scripts\start.ps1)
   if (PACKAGED) {
     await firstRunSetup();
@@ -294,7 +308,7 @@ async function ensureServices() {
     startBackend();
     if (await waitForBackend(120)) return;
     const d = diagnose();
-    if (backend) { backend.kill(); backend = null; }
+    stopBackend();
     if (attempt === 0 && d.repairable) {  // self-repair once (uv sync), then retry
       setStatus("Repairing Friday's Python packages… this can take a minute.");
       const args = PACKAGED ? ["sync", "--frozen", "--no-dev"] : ["sync"];
@@ -389,17 +403,114 @@ function showWindow() {
   win.focus();
 }
 
-function createTray() {
-  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "assets", "tray.png")));
-  tray.setToolTip("Friday");
+function createTrayMenu() {
+  const updateItem = update.state === "ready"
+    ? { label: `Restart to update to ${update.available}`, click: installUpdate }
+    : update.state === "downloading"
+      ? { label: `Downloading update… ${update.percent}%`, enabled: false }
+      : { label: "Check for updates", enabled: PACKAGED && update.state !== "checking",
+          click: () => updater?.checkForUpdates().catch(() => {}) };
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open Friday", click: showWindow },
     { label: "Open data folder", click: () => shell.openPath(HOME) },
     { type: "separator" },
+    updateItem,
+    { label: `Version ${app.getVersion()}`, enabled: false },
+    { type: "separator" },
     { label: "Quit Friday", click: () => { quitting = true; app.quit(); } },
   ]));
+}
+
+function createTray() {
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "assets", "tray.png")));
+  tray.setToolTip("Friday");
+  createTrayMenu();
   tray.on("click", showWindow);
 }
+
+// ------------------------------------------------------------------ updates (installed app only)
+// New versions are published as GitHub Releases (with latest.yml). Friday checks on start and
+// every few hours, downloads in the background, and asks to restart; personal data, Python and
+// models live in %LOCALAPPDATA%\Friday and are untouched. After the update, firstRunSetup sees
+// the new version and refreshes the Python packages (models already present are skipped).
+const UPDATE_EVERY_MS = 4 * 60 * 60 * 1000;
+let updater = null;
+let update = { state: PACKAGED ? "idle" : "dev", version: app.getVersion(), available: null, percent: 0, error: "" };
+
+function setUpdate(patch) {
+  const before = update.state;
+  update = { ...update, ...patch };
+  if (update.state !== before) {
+    logUpdate(`${update.state}${update.available ? ` ${update.available}` : ""}${update.error ? ` ${update.error}` : ""}`);
+  }
+  if (win && !win.isDestroyed()) win.webContents.send("update:status", update);
+  if (tray) createTrayMenu();
+}
+
+function logUpdate(line) {
+  try {
+    fs.mkdirSync(LOG_DIR, { recursive: true });
+    fs.appendFileSync(path.join(LOG_DIR, "updates.log"), `${new Date().toISOString()} ${line}\n`);
+  } catch { /* logging is best effort */ }
+}
+
+function initUpdater() {
+  if (!PACKAGED) return;
+  logUpdate(`start ${app.getVersion()}${process.argv.includes("--updated") ? " (just updated)" : ""}`);
+  try {
+    ({ autoUpdater: updater } = require("electron-updater"));
+  } catch (err) {
+    setUpdate({ state: "error", error: `Updater unavailable: ${err.message}` });
+    return;
+  }
+  updater.autoDownload = true;
+  updater.autoInstallOnAppQuit = true;   // also installs when Friday is quit normally
+  updater.logger = null;
+  // Testing only: point the updater at a local folder served over HTTP instead of GitHub.
+  if (process.env.FRIDAY_UPDATE_URL) updater.setFeedURL({ provider: "generic", url: process.env.FRIDAY_UPDATE_URL });
+  updater.on("checking-for-update", () => setUpdate({ state: "checking", error: "" }));
+  updater.on("update-not-available", () => setUpdate({ state: "none" }));
+  updater.on("update-available", (i) => setUpdate({ state: "downloading", available: i.version, percent: 0 }));
+  updater.on("download-progress", (p) => setUpdate({ state: "downloading", percent: Math.round(p.percent) }));
+  updater.on("update-downloaded", (i) => {
+    setUpdate({ state: "ready", available: i.version, percent: 100 });
+    // Testing only: install straight away, exactly like clicking "Restart to update".
+    if (process.env.FRIDAY_UPDATE_TEST_INSTALL === "1") return void setTimeout(installUpdate, 3000);
+    if (Notification.isSupported()) {
+      const n = new Notification({ title: `Friday ${i.version} is ready`, body: "Restart Friday to update.", icon: ICON });
+      n.on("click", showWindow);
+      n.show();
+    }
+  });
+  updater.on("error", (err) => setUpdate({ state: "error", error: String(err?.message || err).split("\n")[0].slice(0, 200) }));
+  const check = () => updater.checkForUpdates().catch(() => { /* reported by the error event */ });
+  setTimeout(check, 15_000);           // let Friday finish starting first
+  setInterval(check, UPDATE_EVERY_MS);
+}
+
+/** The backend runs as friday.exe -> python.exe: stop the whole tree so files and the port are free. */
+function stopBackend() {
+  if (!backend) return;
+  const pid = backend.pid;
+  backend = null;
+  try { spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true }); } catch { /* gone */ }
+}
+
+function installUpdate() {
+  if (!updater || update.state !== "ready") return false;
+  quitting = true;
+  stopBackend();
+  setImmediate(() => updater.quitAndInstall(true, true)); // silent install, then reopen Friday
+  return true;
+}
+
+ipcMain.handle("update", async (_e, action) => {
+  if (action === "install") return installUpdate();
+  if (action === "check" && updater && !["checking", "downloading", "ready"].includes(update.state)) {
+    await updater.checkForUpdates().catch(() => {});
+  }
+  return update;
+});
 
 // ------------------------------------------------------------------ window buttons (custom title bar)
 ipcMain.handle("window", (e, action) => {
@@ -422,10 +533,22 @@ ipcMain.handle("pick", async (_e, kind) => {
 });
 
 // ------------------------------------------------------------------ lifecycle
+// Startup problems in the main process otherwise vanish silently (no console when installed).
+function logMain(what, err) {
+  try {
+    fs.mkdirSync(LOG_DIR, { recursive: true });
+    fs.appendFileSync(path.join(LOG_DIR, "desktop.log"),
+      `${new Date().toISOString()} ${app.getVersion()} ${what}: ${err?.stack || err}\n`);
+  } catch { /* nothing else to do */ }
+}
+process.on("uncaughtException", (err) => logMain("uncaught", err));
+process.on("unhandledRejection", (err) => logMain("unhandled rejection", err));
+
 app.whenReady().then(async () => {
   app.setAppUserModelId("com.friday.desktop");
   createWindow();
-  createTray();
+  try { createTray(); } catch (err) { logMain("tray", err); }  // never let the tray block startup
+  try { initUpdater(); } catch (err) { logMain("updater", err); }
   // Progress messages go into the splash page, so wait until it has loaded.
   await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once("did-finish-load", r) : r()));
   try {
@@ -438,7 +561,7 @@ app.whenReady().then(async () => {
 
 app.on("before-quit", () => {
   quitting = true;
-  if (backend) backend.kill(); // only the backend this app started
+  stopBackend(); // only the backend this app started
 });
 
 app.on("window-all-closed", () => { /* stay in the tray */ });

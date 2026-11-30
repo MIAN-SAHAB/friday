@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { FridayOrb } from "../components/orb/FridayOrb";
+import { UpdateBanner } from "../components/Updates";
 import { WindowControls } from "../components/WindowControls";
 import { useFriday } from "../store/useFriday";
 
@@ -44,6 +45,7 @@ export function SignIn() {
   return (
     <div className="flex h-full flex-col">
       <header className="drag flex h-10 shrink-0 items-center justify-end"><WindowControls /></header>
+      <UpdateBanner />
       <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 pb-16 text-center">
         <div className="h-48 w-48"><FridayOrb state={waiting ? "listening" : "idle"} /></div>
         <div>

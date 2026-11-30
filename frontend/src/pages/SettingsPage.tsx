@@ -5,6 +5,7 @@ import { EnvironmentPanel } from "../panels/EnvironmentPanel";
 import { VoicePanel } from "../panels/VoicePanel";
 import { useFriday } from "../store/useFriday";
 import type { CalendarStatus, ModelInfo } from "../ws/protocol";
+import { UpdatesCard } from "../components/Updates";
 import { Card, PageShell } from "./PageShell";
 
 function Models() {
@@ -73,6 +74,7 @@ export function SettingsPage() {
       </div>
       <Models />
       <Calendar />
+      <UpdatesCard />
     </PageShell>
   );
 }
